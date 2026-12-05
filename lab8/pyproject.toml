@@ -1,0 +1,49 @@
+[project]
+name = "lab8-tts"
+version = "1.0.0"
+description = "ЛР 8. Синтез русской речи: формантный, конкатенативный (свой голос), системный"
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi>=0.110",
+    "uvicorn>=0.29",
+    "python-multipart>=0.0.9",
+    "numpy>=1.26",
+    "scipy>=1.12",
+    "soundfile>=0.12",
+    "pymorphy3>=2.0",
+    "pymorphy3-dicts-ru",
+    "espeakng-loader>=0.2.4",
+]
+
+[dependency-groups]
+desktop = [
+    "sounddevice>=0.4",
+    "keyboard>=0.13",
+    "pyperclip>=1.8",
+    "pyttsx3>=2.90",
+]
+dev = [
+    "matplotlib>=3.8",
+    "python-docx>=1.1",
+    "playwright>=1.40",
+]
+# Нейросетевой голос для сравнения (XTTS v2, клонирование голоса по записям). Группа:
+#   ставится по умолчанию (default-groups ниже): uv sync
+# torch < 2.9: начиная с 2.9 для работы со звуком нужен torchcodec и FFmpeg, а здесь он не нужен.
+neural = [
+    "coqui-tts>=0.27.4",
+    "six",                 # coqui-tts 0.28 использует six, но не указывает его в зависимостях
+    "transformers>=4.57,<5.21",   # версия, с которой вышел coqui-tts 0.28 (в 5.25 сломан кэш генерации)
+    "torch>=2.4,<2.9",
+    "torchaudio>=2.4,<2.9",
+]
+# Очистка записей диктора нейросетью RNNoise (Xiph; веса встроены, ничего не скачивается). Группа:
+#   ставится по умолчанию: uv sync
+clean = [
+    "pyrnnoise>=0.4.6",
+]
+
+[tool.uv]
+package = false
+link-mode = "copy"
+default-groups = ["desktop", "neural", "clean"]   # «uv sync» ставит всё сразу и ничего не удаляет

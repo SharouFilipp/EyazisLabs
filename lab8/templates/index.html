@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Голос автора – синтез русской речи</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=PT+Sans:wght@400;700&family=PT+Serif:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/style.css?v={{v}}">
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <h1>Голос автора</h1>
+    <p>Синтез русской речи: формантный «робот», ваш собственный голос из записей и чтение по ролям</p>
+  </div>
+  <nav class="tabs" role="tablist">
+    <button role="tab" data-tab="read" aria-selected="true">Читать</button>
+    <button role="tab" data-tab="voice" aria-selected="false">Свой голос</button>
+    <button role="tab" data-tab="how" aria-selected="false">Как это работает</button>
+  </nav>
+</header>
+
+<main id="tab-read" class="tab">
+  <aside class="panel">
+    <label class="field">Голос
+      <select id="voice"></select>
+    </label>
+    <label class="field">Темп <output id="tempo-v">1,0×</output>
+      <input id="tempo" type="range" min="0.5" max="2" step="0.05" value="1">
+    </label>
+    <label class="field">Высота <output id="pitch-v">0 пт</output>
+      <input id="pitch" type="range" min="-8" max="8" step="0.5" value="0">
+    </label>
+    <label class="field">Громкость <output id="volume-v">90 %</output>
+      <input id="volume" type="range" min="0" max="1.5" step="0.05" value="0.9">
+    </label>
+    <label class="field">Выразительность <output id="expr-v">1,0</output>
+      <input id="expr" type="range" min="0" max="2" step="0.1" value="1">
+    </label>
+    <label class="check"><input id="roles" type="checkbox" checked> Читать по ролям</label>
+    <p class="hint">Слова автора и реплики персонажей звучат разными голосами; стихи читаются с паузами по строкам.</p>
+    <label class="field">Пример текста
+      <select id="examples"><option value="">выбрать…</option></select>
+    </label>
+    <div class="elsewhere">
+      <h3>Чтение из других программ</h3>
+      <p>Выделите текст где угодно и нажмите <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>R</kbd> – нужна запущенная утилита <code>reader.py</code>. В Chrome – пункт «Прочитать вслух» в контекстном меню (папка <code>extension</code>).</p>
+      <button id="save-settings" class="ghost">Сделать эти настройки общими</button>
+    </div>
+  </aside>
+
+  <section class="stage">
+    <div class="editor" id="editor">
+      <textarea id="text" spellcheck="false" placeholder="Вставьте текст или выберите пример слева. Ударение можно указать знаком +: замо+к."></textarea>
+    </div>
+    <div class="reader" id="reader" hidden></div>
+    <div class="transport">
+      <button id="speak" class="primary">Прочитать</button>
+      <button id="pause" disabled>Пауза</button>
+      <button id="edit" class="ghost" hidden>Изменить текст</button>
+      <a id="download" class="ghost button" hidden download>Скачать WAV</a>
+      <span id="status" class="status" role="status"></span>
+    </div>
+    <audio id="audio" preload="auto"></audio>
+    <div class="cast" id="cast" hidden></div>
+  </section>
+</main>
+
+<main id="tab-voice" class="tab" hidden>
+  <section class="voice-intro">
+    <h2>Запишите свой голос</h2>
+    <p>Прочитайте фразы по списку – около 7 минут речи. Программа сама найдёт в записях границы звуков, нарежет их на дифоны (переходы между звуками) и соберёт из них голос, которым можно прочитать любой текст.</p>
+    <div class="voice-name">
+      <label>Имя голоса <input id="vname" value="my" pattern="[A-Za-z0-9_-]+" size="12"></label>
+      <span class="hint">латиница и цифры; записи хранятся в папке <code>voices/имя/recordings</code></span>
+    </div>
+    <div class="coverage">
+      <div class="bar"><div id="cov-bar"></div></div>
+      <p id="cov-text"></p>
+    </div>
+  </section>
+
+  <section class="recorder">
+    <div class="prompt">
+      <p class="pnum" id="p-num"></p>
+      <p class="ptext" id="p-text"></p>
+      <p class="ptrans" id="p-trans"></p>
+      <canvas id="level" width="600" height="36" aria-hidden="true"></canvas>
+    </div>
+    <div class="transport">
+      <button id="rec" class="primary">Записать</button>
+      <button id="rec-play" disabled>Прослушать</button>
+      <button id="rec-prev">Назад</button>
+      <button id="rec-next">Дальше</button>
+      <label class="filebtn">Загрузить файл для этой фразы<input type="file" id="rec-file" accept=".wav,.flac,.ogg,audio/*" hidden></label>
+      <span class="status" id="rec-status" role="status"></span>
+    </div>
+    <p class="hint">Пробел – начать или закончить запись. Читайте ровно, как в обычном разговоре, в тихой комнате; если оговорились – запишите фразу ещё раз.</p>
+    <p class="hint" id="mic-info"></p>
+  </section>
+
+  <section class="import">
+    <h3>Запись в другой программе</h3>
+    <p>Если в звуковом редакторе (Sound Forge, Audacity) запись чище, чем здесь, прочитайте фразы там подряд,
+      с паузой 1,5–2 секунды между фразами, и сохраните одним WAV-файлом. Программа сама разрежет его по паузам
+      и разложит по фразам сценария, начиная с указанного номера.</p>
+    <div class="transport">
+      <label>С фразы <input type="number" id="imp-start" min="1" value="1" style="width:5em"></label>
+      <label>Сколько фраз прочитано <input type="number" id="imp-count" min="0" value="0" style="width:5em"></label>
+      <label class="filebtn primary">Выбрать WAV и разрезать<input type="file" id="imp-file" accept=".wav,.flac,.ogg,audio/*" hidden></label>
+      <span class="status" id="imp-status" role="status"></span>
+    </div>
+    <p class="hint">«Сколько фраз»: 0 – определить по паузам длиннее секунды; если указать число, границами станут
+      самые длинные паузы, и короткие паузы между словами фразу не разрежут.</p>
+  </section>
+
+  <section class="phrases">
+    <h3>Все фразы</h3>
+    <ol id="phrase-list"></ol>
+  </section>
+
+  <section class="build">
+    <h3>Собрать голос</h3>
+    <p>Можно собирать в любой момент: чем больше фраз записано, тем меньше в речи замен и «робота».</p>
+    <div class="transport">
+      <label>Очистка записей
+        <select id="clean">
+          <option value="spectral">спектральное вычитание фона (обычная)</option>
+          <option value="rnnoise">нейросеть RNNoise + вычитание фона</option>
+          <option value="none">без очистки</option>
+        </select>
+      </label>
+      <button id="build" class="primary">Собрать голос из записей</button>
+    </div>
+    <p class="hint" id="clean-hint"></p>
+    <pre id="build-log" hidden></pre>
+    <div id="voice-meta"></div>
+  </section>
+
+  <section class="aligner" id="aligner" hidden>
+    <h3>Как программа разметила запись</h3>
+    <label>Фраза <select id="align-sel"></select></label>
+    <canvas id="align-canvas" width="1200" height="300"></canvas>
+    <p class="hint">Сверху – границы после DTW по «роботу», снизу – после уточнения моделями вашего голоса (алгоритм Витерби).</p>
+  </section>
+</main>
+
+<main id="tab-how" class="tab" hidden>
+  <section class="how-input">
+    <label class="field">Фраза для разбора
+      <input id="how-text" value="В 1837 г. погиб Пушкин. Кто же виноват?">
+    </label>
+    <button id="how-go" class="primary">Разобрать</button>
+  </section>
+  <ol class="steps" id="steps"></ol>
+</main>
+
+<script src="/static/app.js?v={{v}}"></script>
+</body>
+</html>

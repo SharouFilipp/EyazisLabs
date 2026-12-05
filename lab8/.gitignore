@@ -1,0 +1,10 @@
+.venv/
+__pycache__/
+*.pyc
+data/settings.json
+voices/_bench/
+voices/*/neural_ref.wav
+voices/*/neural_latents.pt
+results/stages/
+results/compare/
+docs/*.pdf

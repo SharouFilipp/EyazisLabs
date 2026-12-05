@@ -1,0 +1,13 @@
+{
+  "manifest_version": 3,
+  "name": "Голос автора — прочитать вслух",
+  "version": "1.0",
+  "description": "ЛР 8: читает выделенный текст на странице синтезатором речи, запущенным на этом компьютере.",
+  "permissions": ["contextMenus", "scripting", "activeTab"],
+  "host_permissions": ["http://127.0.0.1:8008/*"],
+  "background": { "service_worker": "background.js" },
+  "commands": {
+    "read-selection": { "suggested_key": { "default": "Alt+Shift+R" }, "description": "Прочитать выделенный текст" }
+  },
+  "action": { "default_title": "Прочитать выделенный текст" }
+}
