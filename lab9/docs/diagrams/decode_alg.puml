@@ -1,0 +1,41 @@
+@startuml
+' Алгоритм распознавания команды с отказом от посторонней речи (ЛР9)
+!theme plain
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 13
+skinparam ArrowColor #555555
+skinparam ActivityBackgroundColor #FFF7E8
+skinparam ActivityBorderColor #555555
+skinparam ActivityDiamondBackgroundColor #FFFFFF
+start
+:Запись фразы (WAV); <<input>>
+:очистка записи (load_recording ЛР 8)
+и VAD: шум = 10-й процентиль,
+порог = шум + max(6 дБ, 0,3·размах),
+провалы до 300 мс, запас 150 мс;
+:VTLN: перебор α = 0,80…1,20 (шаг 0,04),
+выбор α по оценке петли звуков на кадр;
+:признаки: 13 MFCC + Δ + ΔΔ = 39,
+CMVN по фразе;
+:правдоподобия всех состояний одной матрицей
+log p(xₜ|s) — смесь 2 гауссиан (log-sum-exp);
+fork
+  :Витерби по грамматике команд:
+  все фразы склеены в один массив,
+  δₜ(s) = log p(xₜ|s) + max(δₜ₋₁(s), δₜ₋₁(s−1)) + log ½
+  → оценка S_команды;
+fork again
+  :Витерби по петле звуков:
+  любые звуки, штраф −6 за новый звук
+  → оценка S_петли, «что услышано»;
+end fork
+:LLR = (S_команды − S_петли) / T;
+if (LLR > порог −4 ± строгость?) then (да)
+  :команда принята → действие
+  + голосовой ответ (TTS ЛР 8)
+  + запись в журнал;
+else (нет)
+  :«Не поняла, повторите»;
+endif
+stop
+@enduml

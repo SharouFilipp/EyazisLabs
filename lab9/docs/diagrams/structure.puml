@@ -1,0 +1,54 @@
+@startuml
+' Структурная схема системы распознавания речи (ЛР9)
+!theme plain
+skinparam componentStyle rectangle
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 13
+skinparam nodesep 25
+skinparam ranksep 45
+skinparam ArrowColor #555555
+skinparam packageStyle rectangle
+
+actor "Читатель" as User
+
+rectangle "Браузер (клиент)" #EAF0FB {
+  component "static/*.js\nзапись с микрофона (Web Audio),\nVAD, Web Speech API,\nреакция на команды, журнал" as UI
+}
+
+rectangle "Сервер распознавания (FastAPI, app.py)" #F5F7FB {
+  package "Подготовка сигнала" #FFF7E8 {
+    component "lab8_bridge.py\nочистка записи (load_recording)\nтранскрипция команд (g2p ЛР 8)" as Prep
+    component "features.py\nVAD по энергии, MFCC+Δ+ΔΔ (39),\nCMVN, VTLN (подбор α)" as Feat
+  }
+  package "Акустическое моделирование" #F0F5F0 {
+    component "acoustic.py\nHMM звуков: 3 состояния,\nсмесь 2 гауссиан,\nобучение Витерби" as Ac
+    component "adapt.py\nMAP-подстройка\nμ′ = (τμ + Σγx)/(τ + Σγ)" as Map
+  }
+  package "Декодирование" #EAF0FB {
+    component "decoder.py\nграмматика команд, Витерби,\nпетля звуков, LLR, отказ" as Dec
+    component "dtw.py\nэталоны записей профиля" as Dtw
+  }
+  component "commands.py, essays.py\nкоманды RU/EN, сопоставление текста,\nсочинения, краткое содержание" as Cmd
+  component "ответы: tts/ ЛР 8\nсинтезатор голоса" as TTS
+}
+
+database "models/*.npz\nпрофили profiles/" as DB
+database "../lab8/voices\nзаписи, voice.json" as Voices
+
+User --> UI : голосовая команда
+UI --> Prep : WAV (POST /api/recognize)
+Prep --> Feat
+Feat --> Dec
+Feat --> Dtw
+Ac --> Dec : модели звуков
+Map --> Ac : профиль (MAP)
+DB --> Ac
+DB --> Dec
+Voices --> Ac : записи для обучения
+Voices --> Prep : транскрипция, очистка
+Dec --> Cmd : команда, LLR, разметка
+Dtw --> Cmd
+Cmd --> TTS : текст ответа
+TTS --> UI : звук ответа
+Cmd --> UI : действие, журнал
+@enduml

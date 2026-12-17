@@ -1,0 +1,26 @@
+@startuml
+' Алгоритм MAP-подстройки модели под читателя (ЛР9)
+!theme plain
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 13
+skinparam ArrowColor #555555
+skinparam ActivityBackgroundColor #FFF7E8
+skinparam ActivityBorderColor #555555
+skinparam ActivityDiamondBackgroundColor #FFFFFF
+start
+:Читатель записывает по одной фразе
+на каждую команду (22 записи); <<input>>
+:подбор α: медиана α по записям профиля;
+:выравнивание Витерби каждой записи
+по тексту её команды (γₜₖ — доли кадров
+по гауссианам состояний);
+:MAP-адаптация средних:
+μ′ = (τ·μ + Σ γx) / (τ + Σ γ),  τ = 8
+(дисперсии и веса не меняются);
+:состояния вне команд сдвигаются
+на средний сдвиг своего класса звуков;
+:Профиль models/profile_<имя>.npz + α; <<output>>
+:те же записи — эталоны DTW
+(расстояние D[n,m]/(n+m), порог 3,5); <<output>>
+stop
+@enduml

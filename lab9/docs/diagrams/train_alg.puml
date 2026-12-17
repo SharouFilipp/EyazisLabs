@@ -1,0 +1,35 @@
+@startuml
+' Алгоритм обучения акустических моделей звуков (ЛР9)
+!theme plain
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 13
+skinparam ArrowColor #555555
+skinparam ActivityBackgroundColor #FFF7E8
+skinparam ActivityBorderColor #555555
+skinparam ActivityDiamondBackgroundColor #FFFFFF
+start
+:Записи диктора ЛР 8 (96 фраз)
+и их разметка voice.json
+(границы звуков из ЛР 8); <<input>>
+:Каждый звук → 3 состояния
+(начало, середина, конец),
+каждое состояние → 1 гауссиана (μ, σ²);
+repeat :итерация обучения Витерби;
+  :оценка (fit): среднее и дисперсия
+  по кадрам каждого состояния;
+  :выравнивание: Витерби по транскрипции
+  каждой записи — новые границы кадров;
+  if (итерация ≥ 2?) then (да)
+    :смесь из 2 гауссиан:
+    расщепление μ ± 0,2σ,
+    5 шагов k-средних;
+  endif
+repeat while (3 итерации?) is (нет)
+-> да;
+:звуки с < 30 кадров дополняются
+кадрами своего класса
+(гласные, взрывные, щелевые…);
+:Модель models/<голос>.npz
+(44 звука × 3 состояния × 2 гауссианы); <<output>>
+stop
+@enduml

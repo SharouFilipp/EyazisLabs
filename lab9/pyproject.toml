@@ -1,0 +1,25 @@
+[project]
+name = "lab9-asr"
+version = "1.0.0"
+description = "ЛР 9. Распознавание речи: голосовое управление «Читальным залом» (HMM, VTLN, MAP, DTW)"
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi>=0.110",
+    "uvicorn>=0.29",
+    "python-multipart>=0.0.9",
+    "numpy>=1.26",
+    "scipy>=1.12",
+    "soundfile>=0.12",
+    "pymorphy3>=2.0",
+    "pymorphy3-dicts-ru",
+    "espeakng-loader>=0.2.4",
+]
+
+[dependency-groups]
+dev = [
+    "matplotlib>=3.8",
+]
+
+[tool.uv]
+package = false
+link-mode = "copy"

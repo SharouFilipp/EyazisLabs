@@ -1,0 +1,300 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Читальный зал — ЛР 9</title>
+  <link rel="stylesheet" href="/static/style.css?v={{v}}">
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <p class="eyebrow">Лабораторная работа № 9 · вариант 6</p>
+    <h1>Читальный зал</h1>
+    <p class="lede">Голосовое управление сочинениями по литературе. Своя HMM-модель,
+      грамматика команд, отказ от посторонней речи, профиль читателя
+      и эталонный распознаватель DTW.</p>
+  </div>
+  <nav class="tabs" role="tablist" aria-label="Разделы">
+    <button data-tab="read" role="tab" aria-selected="true">Читать</button>
+    <button data-tab="commands" role="tab" aria-selected="false">Команды</button>
+    <button data-tab="profile" role="tab" aria-selected="false">Профиль</button>
+    <button data-tab="how" role="tab" aria-selected="false">Как это работает</button>
+  </nav>
+</header>
+
+<main>
+  
+  <section id="tab-read" class="tab tab-read">
+    <aside class="panel" aria-label="Настройки распознавания">
+      <div class="status-card">
+        <div class="status-row">
+          <span class="dot" id="server-dot" title="Сервер"></span>
+          <strong id="server-status">Сервер проверяется…</strong>
+        </div>
+        <div class="status-row small">
+          <span class="dot quiet" id="model-dot"></span>
+          <span id="model-status">Модель</span>
+        </div>
+        <div id="train-log" class="train-log" hidden></div>
+      </div>
+
+      <label class="field">Режим распознавания
+        <select id="method">
+          <option value="hmm">Своя HMM-модель</option>
+          <option value="dtw">Эталоны DTW (профиль)</option>
+        </select>
+      </label>
+      <p class="hint" id="method-hint">Своя модель: 39 признаков, грамматика команд и LLR.</p>
+
+      <div class="row2">
+        <label class="field">Язык
+          <select id="lang">
+            <option value="ru">Русский</option>
+          </select>
+        </label>
+        <label class="field">Голос ответов
+          <select id="voice"></select>
+        </label>
+      </div>
+
+      <label class="field" id="model-field">Модель
+        <select id="model"></select>
+      </label>
+      <div class="model-actions">
+        <button class="ghost small" id="train-model">Обучить заново</button>
+        <span class="hint" id="model-meta"></span>
+      </div>
+
+      <label class="field" id="profile-field" hidden>Профиль (MAP / DTW)
+        <select id="profile"></select>
+      </label>
+
+      <label class="field">Темп чтения <output id="tempo-out">1,0×</output>
+        <input type="range" id="tempo" min="0.6" max="1.5" step="0.05" value="1">
+      </label>
+      <label class="field">Громкость <output id="volume-out">90%</output>
+        <input type="range" id="volume" min="0" max="1.5" step="0.05" value="0.9">
+      </label>
+      <label class="field">Строгость отказа <output id="strict-out">0,0</output>
+        <input type="range" id="strictness" min="-2" max="2" step="0.5" value="0">
+      </label>
+      <p class="hint">Порог LLR: −4 + строгость. Чем больше, тем чаще система говорит
+        «Не поняла», но реже путает команды.</p>
+      <label class="check"><input type="checkbox" id="continuous" checked>
+        Слушать непрерывно после ответа</label>
+      <p class="hint">Во время чтения микрофон не слушает, чтобы не срабатывать на свой голос.</p>
+    </aside>
+
+    <div class="stage">
+      <div class="stage-head">
+        <div class="stage-title">
+          <p class="eyebrow" id="essay-eyebrow">Сочинение</p>
+          <h2 id="essay-title">Загрузка…</h2>
+          <p class="essay-meta" id="essay-meta"></p>
+        </div>
+        <div class="stage-actions">
+          <button class="ghost" id="essays-btn">Все сочинения</button>
+          <button class="ghost" id="summary-btn">Кратко</button>
+        </div>
+      </div>
+      <div class="chips">
+        <span class="chip" id="chip-para">Абзац —</span>
+        <span class="chip" id="chip-words">— слов</span>
+        <span class="chip" id="chip-lang">RU</span>
+      </div>
+      <article class="reader" id="reader" aria-live="polite"></article>
+      <section class="summary-box" id="summary-box" hidden>
+        <h3>Краткое содержание</h3>
+        <ul id="summary-list"></ul>
+      </section>
+
+      <div class="journal-head">
+        <h3>Журнал распознавания</h3>
+        <button class="ghost small" id="journal-clear">Очистить</button>
+      </div>
+      <ol class="journal" id="journal"></ol>
+      <p class="empty" id="journal-empty">Скажите «читай» или нажмите микрофон.</p>
+    </div>
+  </section>
+
+  
+  <section id="tab-commands" class="tab" hidden>
+    <div class="section-head">
+      <div>
+        <p class="eyebrow">Редактор</p>
+        <h2>Команды и фразы-синонимы</h2>
+        <p class="section-lede">Новую команду не нужно записывать: её русская фраза
+          автоматически переводится в звуки транскрипцией ЛР 8 и добавляется в грамматику.</p>
+      </div>
+      <div class="head-actions">
+        <button class="ghost" id="add-command">Добавить команду</button>
+        <button class="primary" id="save-commands">Сохранить</button>
+      </div>
+    </div>
+
+    <div class="try-bar">
+      <label for="try-text">Проверить текстовую фразу</label>
+      <div class="try-row">
+        <input id="try-text" type="text" placeholder="например, «сделай погромче»">
+        <button class="ghost" id="try-btn">Сопоставить</button>
+      </div>
+      <p class="try-result" id="try-result"></p>
+    </div>
+
+    <p class="save-status" id="save-status" role="status"></p>
+    <div class="command-list" id="command-list"></div>
+  </section>
+
+  
+  <section id="tab-profile" class="tab" hidden>
+    <div class="section-head">
+      <div>
+        <p class="eyebrow">Подстройка под читателя</p>
+        <h2>Профиль голоса</h2>
+        <p class="section-lede">Запишите по одной фразе на команду. MAP-адаптация сдвинет
+          средние HMM (τ = 8), а те же записи станут эталонами DTW.</p>
+      </div>
+      <div class="profile-open">
+        <label for="profile-name">Профиль</label>
+        <input id="profile-name" list="profile-names" maxlength="32" placeholder="например, anna">
+        <datalist id="profile-names"></datalist>
+        <button class="ghost" id="profile-load">Открыть</button>
+      </div>
+    </div>
+
+    <div class="profile-layout">
+      <aside class="profile-side">
+        <div class="progress"><span id="profile-progress-bar"></span></div>
+        <p class="profile-count" id="profile-count">0 / 0 записано</p>
+        <dl class="facts">
+          <dt>Базовая модель</dt><dd id="profile-base">—</dd>
+          <dt>α профиля</dt><dd id="profile-alpha">—</dd>
+          <dt>Обучен</dt><dd id="profile-trained">нет</dd>
+        </dl>
+        <button class="primary wide" id="profile-train" disabled>Обучить MAP-профиль</button>
+        <p class="hint">Сначала выберите базовую модель на вкладке «Читать». Записи
+          очищаются от шума и тишины так же, как в ЛР 8.</p>
+        <p class="profile-note" id="profile-note"></p>
+      </aside>
+      <div>
+        <div class="recordings-head">
+          <h3>Фразы для записи</h3>
+          <span class="hint" id="record-hint">Нажмите «Записать», произнесите фразу и
+            не говорите 0,7 с — запись остановится сама.</span>
+        </div>
+        <div class="recordings" id="profile-recordings"></div>
+      </div>
+    </div>
+  </section>
+
+  
+  <section id="tab-how" class="tab" hidden>
+    <div class="section-head">
+      <div>
+        <p class="eyebrow">Внутреннее устройство</p>
+        <h2>Как это работает</h2>
+        <p class="section-lede">Ниже — те же шаги, что в шпаргалке к ЛР 9, с фактическими
+          параметрами этой реализации.</p>
+      </div>
+    </div>
+
+    <div class="how-grid">
+      <article class="how-card">
+        <h3>1. Признаки</h3>
+        <p>Звук приводится к 22 050 Гц. Кадр 512 отсчётов (23 мс), шаг 220 (10 мс).
+          Считаются 13 MFCC, Δ и ΔΔ — 39 чисел на кадр. Фраза нормируется CMVN.</p>
+        <p class="formula">x[t] = [c₁…c₁₃, Δ, ΔΔ] → CMVN</p>
+      </article>
+      <article class="how-card">
+        <h3>2. HMM звуков</h3>
+        <p>43 звука и пауза, по 3 состояния слева-направо. В каждом — смесь двух
+          гауссиан с диагональной ковариацией. Обучение — обучение Витерби по разметке
+          из <code>voice.json</code> ЛР 8.</p>
+        <p class="formula">log p(x|s) = log Σₖ wₖ N(x; μₖ, σₖ²)</p>
+      </article>
+      <article class="how-card">
+        <h3>3. Грамматика команд</h3>
+        <p>P(W) задаётся списком фраз: разрешены только они. Все цепочки «пауза – звуки –
+          пауза» склеены в один массив, поэтому один Витерби оценивает сразу все команды.</p>
+        <p class="formula">S = max<sub>W</sub> log p(X|W), W ∈ команды</p>
+      </article>
+      <article class="how-card">
+        <h3>4. Отказ по LLR</h3>
+        <p>Параллельно работает петля любых звуков. Если команда объясняет запись не
+          лучше петли, фраза отклоняется.</p>
+        <p class="formula">LLR = (S<sub>гр</sub> − S<sub>петли</sub>) / T &gt; −4 + δ</p>
+      </article>
+      <article class="how-card">
+        <h3>5. VTLN</h3>
+        <p>Перед распознаванием перебираются α = 0,80…1,20 с шагом 0,04. Выбирается
+          коэффициент, при котором петля звуков объясняет запись лучше всего.</p>
+        <p class="formula">α* = argmax<sub>α</sub> S<sub>петли</sub>(X, α) / T</p>
+      </article>
+      <article class="how-card">
+        <h3>6. MAP и DTW</h3>
+        <p>Одна запись каждой команды сдвигает средние: μ′ = (τμ + Σγx)/(τ + Σγ),
+          τ = 8. Те же записи используются как эталоны DTW; порог 3,5 и запас 0,99
+          подобраны по eSpeak-бенчмарку.</p>
+        <p class="formula">D[i,j] = ‖xᵢ−yⱼ‖ + min(D[i−1,j−1], D[i−1,j], D[i,j−1])</p>
+      </article>
+      <article class="how-card">
+        <h3>7. Как это связано</h3>
+        <p>Модели звуков учатся на записях ЛР 8 (voice.json). Команды задаются текстом:
+          транскрипция ЛР 8 переводит каждую русскую фразу в звуки → грамматика. При
+          распознавании признаки (после VTLN) одновременно оцениваются грамматикой
+          команд и петлёй звуков; LLR — разность оценок — решает, команда это или
+          посторонняя речь. MAP сдвигает средние моделей к вашим записям, DTW
+          сравнивает запись с ними напрямую. Ответ звучит голосом ЛР 8.</p>
+        <p class="formula">P(X|W)·P(W) → Витерби × 2 → LLR → действие + ответ</p>
+      </article>
+    </div>
+
+    <div class="bench-wrap">
+      <h3>Результаты бенчмарка</h3>
+      <p class="hint" id="bench-note">Бенчмарк ещё не запускался. Он проверяет голоса
+        eSpeak, два темпа, MAP-адаптацию, DTW и ложные срабатывания на предложениях
+        из сочинений.</p>
+      <div class="table-scroll">
+        <table class="bench" id="bench-table" hidden></table>
+      </div>
+    </div>
+  </section>
+</main>
+
+
+<div class="dock" id="dock">
+  <button id="mic" class="mic" aria-pressed="false" title="Слушать (пробел)">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15a3.5 3.5 0 0 0 3.5-3.5v-5a3.5 3.5 0 1 0-7 0v5A3.5 3.5 0 0 0 12 15Zm5.5-3.5a5.5 5.5 0 0 1-11 0H5a7 7 0 0 0 6 6.92V21h2v-2.58A7 7 0 0 0 19 11.5Z"/></svg>
+    <span id="mic-label">Слушать</span>
+  </button>
+  <div class="wave-wrap">
+    <canvas id="wave" width="720" height="64" aria-hidden="true"></canvas>
+    <p class="mic-status" id="mic-status">Микрофон выключен</p>
+  </div>
+  <div class="heard-block">
+    <p class="heard" id="heard">—</p>
+    <p class="metrics" id="metrics"></p>
+  </div>
+  <button class="ghost small" id="play-heard" disabled>Повторить запись</button>
+</div>
+
+<div class="toast" id="toast" role="status" hidden></div>
+
+<div class="modal" id="modal" hidden>
+  <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <button class="modal-close" id="modal-close" aria-label="Закрыть">×</button>
+    <h2 id="modal-title"></h2>
+    <div id="modal-body"></div>
+  </div>
+</div>
+
+<audio id="player" hidden></audio>
+<script src="/static/core.js?v={{v}}"></script>
+<script src="/static/recognize.js?v={{v}}"></script>
+<script src="/static/views.js?v={{v}}"></script>
+<script src="/static/commands.js?v={{v}}"></script>
+<script src="/static/profile.js?v={{v}}"></script>
+<script src="/static/app.js?v={{v}}"></script>
+</body>
+</html>
