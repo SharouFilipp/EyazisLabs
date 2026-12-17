@@ -19,7 +19,7 @@
 | [ЛР 8](lab8/) | Синтез речи «Голос автора» | русский, сочинения по литературе; нормализация текста, ударения, транскрипция, интонационные конструкции, чтение по ролям; формантный синтез Клатта и свой голос из дифонов (unit selection + TD-PSOLA); для сравнения нейросеть XTTS, eSpeak NG, голоса Windows; чтение выделенного текста по горячей клавише и из Chrome | 8008 |
 | [ЛР 9](lab9/) | Голосовое управление «Читальный зал» | своё распознавание команд: MFCC, GMM-HMM, грамматика из текста команд, отказ по phone loop, VTLN и MAP-адаптация к диктору, DTW-шаблоны; Google Web Speech для сравнения; ответы голосом из ЛР 8 | 8009 |
 
-**Отчёты:** [ЛР 1](lab1/docs/lab1.docx) · [ЛР 2](lab2/docs/lab2.docx) · [ЛР 3](lab3/docs/lab3.docx) · [ЛР 4](lab4/docs/lab4.docx) · [ЛР 5–7](lab5-7/report.docx) · [ЛР 8](lab8/report_lab8.docx) · [ЛР 9](lab9/docs/lab9.docx)
+**Отчёты:** [ЛР 1](lab1/docs/lab1.docx) · [ЛР 2](lab2/docs/lab2.docx) · [ЛР 3](lab3/docs/lab3.docx) · [ЛР 4](lab4/docs/lab4.docx) · [ЛР 5–7](lab5-7/report.docx) · [ЛР 8](lab8/report_lab8.docx) · [ЛР 9](lab9/report_lab9.docx)
 
 Задания ко всем работам лежат в [`tasks/`](tasks/).
 
